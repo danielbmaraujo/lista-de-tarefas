@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Lista de Tarefas</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green: #10b981;
+  --green-dark: #059669;
+  --green-light: #ecfdf5;
+  --green-text: #059669;
+  --bg-page: #f0f4f8;
+  --bg-card: #ffffff;
+  --bg-input: #f8fafb;
+  --text-dark: #0d1b2a;
+  --text-mid: #4b5563;
+  --text-muted: #9ca3af;
+  --border: #e5e7eb;
+  --red: #dc2626;
+  --red-light: #fef2f2;
+  --red-badge-bg: #fee2e2;
+  --red-badge-text: #dc2626;
+  --warn-bg: #fefce8;
+  --warn-border: #fde68a;
+  --warn-text: #92400e;
+  --warn-icon: #d97706;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background: var(--bg-page);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header fixo ── */
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.top-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 36px;
+  height: 36px;
+  background: var(--green-light);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+h1 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-dark);
+  letter-spacing: -0.3px;
+}
+
+.badge {
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--green-light);
+  color: var(--green-text);
+  padding: 5px 12px;
+  border-radius: 20px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.badge.full {
+  background: var(--red-badge-bg);
+  color: var(--red-badge-text);
+}
+
+/* ── Scroll area ── */
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 0;
+}
+
+/* ── Stats ── */
+.stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.stats-left { color: var(--text-mid); font-weight: 500; }
+
+.stats-right {
+  color: var(--green-text);
+  font-weight: 600;
+  display: none;
+}
+.stats-right.show { display: block; }
+
+.clear-btn {
+  font-size: 12px;
+  color: var(--red);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  display: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.clear-btn.show { display: inline-block; }
+.clear-btn:active { background: var(--red-light); }
+
+/* ── Limit warning ── */
+.limit-warning {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--warn-text);
+}
+.limit-warning.show { display: flex; }
+.limit-warning svg { flex-shrink: 0; color: var(--warn-icon); }
+
+/* ── Empty state ── */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  gap: 10px;
+  background: var(--green-light);
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty p    { font-size: 15px; font-weight: 600; color: var(--text-dark); text-align: center; }
+.empty span { font-size: 13px; color: var(--text-mid); text-align: center; }
+
+/* ── Task list ── */
+#taskList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 120px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 4px 2px 2px;
+  margin-top: 4px;
+}
+
+.task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--bg-card);
+  border: 1.5px solid #e9ecef;
+  border-radius: 14px;
+  padding: 14px 14px;
+  transition: border-color 0.2s, opacity 0.2s;
+  animation: slideIn 0.2s ease both;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+  position: relative;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.task-item.done     { opacity: 0.55; }
+.task-item.dragging { opacity: 0.3; }
+.task-item.drag-over { border-color: var(--green); box-shadow: 0 0 0 2px rgba(16,185,129,0.2); }
+.task-item.editing  { border-color: var(--green); }
+
+.grip {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.checkbox {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 6px;
+  border: 2px solid #d1d5db;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  transition: background 0.2s, border-color 0.2s;
+  flex-shrink: 0;
+  background: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.checkbox.checked { background: var(--green); border-color: var(--green); }
+.checkbox svg { display: none; }
+.checkbox.checked svg { display: block; }
+
+.task-body { flex: 1; min-width: 0; }
+
+.task-text {
+  font-size: 15px;
+  color: var(--text-dark);
+  line-height: 1.55;
+  word-break: break-word;
+  white-space: pre-wrap;
+  font-weight: 400;
+}
+
+.task-item.done .task-text {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.task-time {
+  font-size: 12px;
+  color: var(--green-text);
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+
+/* Ações sempre visíveis no mobile */
+.task-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.action-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+.action-btn.edit:active { background: #eef2ff; }
+.action-btn.del:active  { background: var(--red-light); }
+
+/* ── Edit inline ── */
+.edit-area {
+  width: 100%;
+  border: 1.5px solid var(--green);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--text-dark);
+  background: #fff;
+  resize: none;
+  line-height: 1.5;
+  height: 52px;
+  max-height: 52px;
+  overflow: hidden;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+}
+
+.edit-char {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  text-align: right;
+}
+.edit-char.warn   { color: #d97706; }
+.edit-char.danger { color: var(--red); }
+
+.edit-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+.save-btn, .cancel-btn {
+  font-size: 13px;
+  font-family: inherit;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.save-btn   { background: var(--green); color: #fff; flex: 1; }
+.cancel-btn { background: #f3f4f6; color: var(--text-mid); }
+
+/* ── Bottom bar de input ── */
+.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  padding: 12px 16px calc(12px + var(--safe-bottom));
+}
+
+.input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.task-textarea {
+  flex: 1;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--text-dark);
+  background: var(--bg-input);
+  outline: none;
+  resize: none;
+  line-height: 1.5;
+  height: 48px;
+  max-height: 48px;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  -webkit-appearance: none;
+}
+.task-textarea::placeholder { color: var(--text-muted); }
+.task-textarea:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+  background: #fff;
+}
+.task-textarea:disabled {
+  background: var(--bg-input);
+  color: var(--text-muted);
+}
+
+.add-btn {
+  background: var(--green);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s, transform 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+.add-btn:active:not(:disabled) { transform: scale(0.93); }
+.add-btn:disabled { background: #e5e7eb; }
+
+.char-hint {
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 5px;
+}
+.char-hint.warn   { color: #d97706; }
+.char-hint.danger { color: var(--red); }
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+  padding: 0;
+}
+.modal-overlay.show {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.modal {
+  background: #fff;
+  border-radius: 24px 24px 0 0;
+  padding: 24px 24px calc(24px + var(--safe-bottom));
+  width: 100%;
+  max-width: 480px;
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  text-align: center;
+}
+.modal-overlay.show .modal {
+  transform: translateY(0);
+}
+
+.modal-handle {
+  width: 36px;
+  height: 4px;
+  background: #e5e7eb;
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+
+.modal-icon {
+  width: 52px;
+  height: 52px;
+  background: var(--red-light);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+
+.modal h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 6px;
+}
+
+.modal p {
+  font-size: 14px;
+  color: var(--text-mid);
+  margin-bottom: 14px;
+}
+
+.modal-task-preview {
+  background: #f8fafb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text-mid);
+  font-style: italic;
+  margin-bottom: 20px;
+  text-align: left;
+  word-break: break-word;
+  max-height: 60px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; }
+
+.modal-cancel {
+  flex: 1;
+  padding: 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: none;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-mid);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.modal-cancel:active { background: #f3f4f6; }
+
+.modal-confirm {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--red);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+.modal-confirm:active { background: #b91c1c; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="top-bar">
+  <div class="top-left">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="8" y1="6" x2="21" y2="6"/>
+        <line x1="8" y1="12" x2="21" y2="12"/>
+        <line x1="8" y1="18" x2="21" y2="18"/>
+        <polyline points="3 6 4 7 6 5"/>
+        <polyline points="3 12 4 13 6 11"/>
+        <polyline points="3 18 4 19 6 17"/>
+      </svg>
+    </div>
+    <h1>Lista de Tarefas</h1>
+  </div>
+  <span class="badge" id="counter">0/10</span>
+</div>
+
+<!-- Scroll area -->
+<div class="scroll-area">
+  <div class="stats">
+    <span class="stats-left" id="statsLeft"></span>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="stats-right" id="statsRight"></span>
+      <button class="clear-btn" id="clearBtn">Limpar concluídas</button>
+    </div>
+  </div>
+
+  <div class="limit-warning" id="limitWarning">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    Limite de 10 tarefas atingido
+  </div>
+
+  <div id="emptyState" class="empty">
+    <div class="empty-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+    </div>
+    <p>Nenhuma tarefa ainda.</p>
+    <span>Adicione sua primeira tarefa abaixo!</span>
+  </div>
+
+  <div id="taskList"></div>
+</div>
+
+<!-- Bottom bar -->
+<div class="bottom-bar">
+  <div class="input-row">
+    <textarea class="task-textarea" id="taskInput" placeholder="Nova tarefa..." maxlength="100"></textarea>
+    <button class="add-btn" id="addBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </button>
+  </div>
+  <div class="char-hint" id="charHint">100 caracteres restantes</div>
+</div>
+
+<!-- Modal bottom sheet -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6l-1 14H6L5 6"/>
+        <path d="M10 11v6"/><path d="M14 11v6"/>
+        <path d="M9 6V4h6v2"/>
+      </svg>
+    </div>
+    <h3>Remover tarefa?</h3>
+    <p>Essa ação não pode ser desfeita.</p>
+    <div class="modal-task-preview" id="modalTaskPreview"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="modalCancel">Cancelar</button>
+      <button class="modal-confirm" id="modalConfirm">Remover</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAX = 10;
+let tasks = JSON.parse(localStorage.getItem('tasks_v3') || '[]');
+let editingId = null;
+let pendingDeleteId = null;
+let dragSrc = null;
+
+const input        = document.getElementById('taskInput');
+const addBtn       = document.getElementById('addBtn');
+const charHint     = document.getElementById('charHint');
+const counter      = document.getElementById('counter');
+const empty        = document.getElementById('emptyState');
+const list         = document.getElementById('taskList');
+const statsLeft    = document.getElementById('statsLeft');
+const statsRight   = document.getElementById('statsRight');
+const clearBtn     = document.getElementById('clearBtn');
+const limitWarn    = document.getElementById('limitWarning');
+const deleteModal  = document.getElementById('deleteModal');
+const modalPreview = document.getElementById('modalTaskPreview');
+const modalCancel  = document.getElementById('modalCancel');
+const modalConfirm = document.getElementById('modalConfirm');
+
+function save() { localStorage.setItem('tasks_v3', JSON.stringify(tasks)); }
+function now()  { return new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); }
+
+input.addEventListener('input', () => {
+  const rem = 100 - input.value.length;
+  charHint.textContent = rem + ' caracteres restantes';
+  charHint.className = 'char-hint' + (rem <= 10 ? ' danger' : rem <= 30 ? ' warn' : '');
+});
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addTask(); }
+});
+addBtn.addEventListener('click', addTask);
+
+function addTask() {
+  const text = input.value.trim();
+  if (!text || tasks.length >= MAX) return;
+  tasks.push({ id: Date.now(), text, done: false, time: null });
+  input.value = '';
+  charHint.textContent = '100 caracteres restantes';
+  charHint.className = 'char-hint';
+  save(); render();
+}
+
+function toggleDone(id) {
+  if (editingId) return;
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  t.done = !t.done;
+  t.time = t.done ? now() : null;
+  save(); render();
+}
+
+function confirmDelete(id) {
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  pendingDeleteId = id;
+  modalPreview.textContent = '"' + t.text + '"';
+  deleteModal.className = 'modal-overlay show';
+}
+
+function closeModal() {
+  deleteModal.className = 'modal-overlay';
+  pendingDeleteId = null;
+}
+
+modalCancel.addEventListener('click', closeModal);
+
+modalConfirm.addEventListener('click', () => {
+  if (pendingDeleteId === null) return;
+  tasks = tasks.filter(t => t.id !== pendingDeleteId);
+  if (editingId === pendingDeleteId) editingId = null;
+  pendingDeleteId = null;
+  closeModal();
+  save(); render();
+});
+
+deleteModal.addEventListener('click', e => {
+  if (e.target === deleteModal) closeModal();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && pendingDeleteId !== null) closeModal();
+});
+
+function startEdit(id) { editingId = id; render(); }
+
+function saveEdit(id) {
+  const ta = document.getElementById('edit-' + id);
+  if (!ta) return;
+  const val = ta.value.trim();
+  if (!val) return;
+  const t = tasks.find(t => t.id === id);
+  if (t) t.text = val;
+  editingId = null;
+  save(); render();
+}
+
+function cancelEdit() { editingId = null; render(); }
+
+clearBtn.addEventListener('click', () => {
+  tasks = tasks.filter(t => !t.done);
+  save(); render();
+});
+
+// Drag & drop
+function onDragStart(e, id) {
+  if (editingId) { e.preventDefault(); return; }
+  dragSrc = id;
+  setTimeout(() => {
+    const el = document.querySelector('[data-id="'+id+'"]');
+    if (el) el.classList.add('dragging');
+  }, 0);
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function onDragOver(e, el) {
+  e.preventDefault();
+  document.querySelectorAll('.task-item').forEach(i => i.classList.remove('drag-over'));
+  el.classList.add('drag-over');
+}
+
+function onDrop(e, targetId) {
+  e.preventDefault();
+  document.querySelectorAll('.task-item').forEach(i => i.classList.remove('drag-over', 'dragging'));
+  if (dragSrc === null || dragSrc === targetId) return;
+  const from = tasks.findIndex(t => t.id === dragSrc);
+  const to   = tasks.findIndex(t => t.id === targetId);
+  if (from < 0 || to < 0) return;
+  const [moved] = tasks.splice(from, 1);
+  tasks.splice(to, 0, moved);
+  dragSrc = null;
+  save(); render();
+}
+
+function onDragEnd() {
+  dragSrc = null;
+  document.querySelectorAll('.task-item').forEach(i => i.classList.remove('dragging', 'drag-over'));
+}
+
+function render() {
+  const doneTasks    = tasks.filter(t => t.done);
+  const pendingTasks = tasks.filter(t => !t.done);
+  const full         = tasks.length >= MAX;
+
+  counter.textContent = tasks.length + '/10';
+  counter.className   = 'badge' + (full ? ' full' : '');
+
+  input.disabled    = full;
+  input.placeholder = full ? 'Limite atingido' : 'Nova tarefa...';
+  addBtn.disabled   = full;
+
+  limitWarn.className = 'limit-warning' + (full ? ' show' : '');
+  empty.style.display = tasks.length === 0 ? 'flex' : 'none';
+  statsLeft.textContent = tasks.length > 0 ? tasks.length + (tasks.length === 1 ? ' tarefa' : ' tarefas') : '';
+
+  if (doneTasks.length > 0) {
+    statsRight.textContent = doneTasks.length + (doneTasks.length === 1 ? ' concluída' : ' concluídas');
+    statsRight.className = 'stats-right show';
+    clearBtn.className   = 'clear-btn show';
+  } else {
+    statsRight.className = 'stats-right';
+    clearBtn.className   = 'clear-btn';
+  }
+
+  list.innerHTML = '';
+
+  const sections = [
+    { items: pendingTasks, label: null },
+    { items: doneTasks,    label: doneTasks.length > 0 && pendingTasks.length > 0 ? 'Concluídas' : null }
+  ];
+
+  sections.forEach(({ items, label }) => {
+    if (items.length === 0) return;
+
+    if (label) {
+      const sep = document.createElement('div');
+      sep.className = 'section-label';
+      sep.textContent = label;
+      list.appendChild(sep);
+    }
+
+    items.forEach(t => {
+      const isEditing = editingId === t.id;
+      const div = document.createElement('div');
+      div.className = 'task-item' + (t.done ? ' done' : '') + (isEditing ? ' editing' : '');
+      div.setAttribute('data-id', t.id);
+      div.draggable = !isEditing;
+      div.addEventListener('dragstart', e => onDragStart(e, t.id));
+      div.addEventListener('dragover',  e => onDragOver(e, div));
+      div.addEventListener('drop',      e => onDrop(e, t.id));
+      div.addEventListener('dragend',   onDragEnd);
+
+      // Grip
+      const grip = document.createElement('div');
+      grip.className = 'grip';
+      grip.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="5" r="1" fill="#d1d5db"/><circle cx="9" cy="12" r="1" fill="#d1d5db"/><circle cx="9" cy="19" r="1" fill="#d1d5db"/><circle cx="15" cy="5" r="1" fill="#d1d5db"/><circle cx="15" cy="12" r="1" fill="#d1d5db"/><circle cx="15" cy="19" r="1" fill="#d1d5db"/></svg>`;
+
+      // Checkbox
+      const cb = document.createElement('div');
+      cb.className = 'checkbox' + (t.done ? ' checked' : '');
+      cb.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><polyline points="1.5 6 4.5 9 10.5 3"/></svg>`;
+      cb.addEventListener('click', e => { e.stopPropagation(); toggleDone(t.id); });
+
+      // Body
+      const body = document.createElement('div');
+      body.className = 'task-body';
+
+      if (isEditing) {
+        const rem0 = 100 - t.text.length;
+        body.innerHTML = `
+          <textarea id="edit-${t.id}" class="edit-area" maxlength="100">${t.text.replace(/</g,'&lt;')}</textarea>
+          <div class="edit-char" id="ec-${t.id}">${rem0} caracteres restantes</div>
+          <div class="edit-actions">
+            <button class="save-btn" onclick="saveEdit(${t.id})">Salvar</button>
+            <button class="cancel-btn" onclick="cancelEdit()">Cancelar</button>
+          </div>`;
+        setTimeout(() => {
+          const ta = document.getElementById('edit-' + t.id);
+          const ec = document.getElementById('ec-' + t.id);
+          if (!ta || !ec) return;
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+          ta.addEventListener('input', () => {
+            const rem = 100 - ta.value.length;
+            ec.textContent = rem + ' caracteres restantes';
+            ec.className = 'edit-char' + (rem <= 10 ? ' danger' : rem <= 30 ? ' warn' : '');
+          });
+          ta.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(t.id); }
+            if (e.key === 'Escape') cancelEdit();
+          });
+        }, 0);
+      } else {
+        const textEl = document.createElement('div');
+        textEl.className = 'task-text';
+        textEl.textContent = t.text;
+        body.appendChild(textEl);
+
+        if (t.done && t.time) {
+          const timeEl = document.createElement('div');
+          timeEl.className = 'task-time';
+          timeEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Concluído às ${t.time}`;
+          body.appendChild(timeEl);
+        }
+      }
+
+      // Actions — sempre visíveis no mobile
+      const actions = document.createElement('div');
+      actions.className = 'task-actions';
+
+      if (!t.done && !isEditing) {
+        const editBtn = document.createElement('button');
+        editBtn.className = 'action-btn edit';
+        editBtn.title = 'Editar';
+        editBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
+        editBtn.addEventListener('click', e => { e.stopPropagation(); startEdit(t.id); });
+        actions.appendChild(editBtn);
+      }
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'action-btn del';
+      delBtn.title = 'Remover';
+      delBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>`;
+      delBtn.addEventListener('click', e => { e.stopPropagation(); confirmDelete(t.id); });
+      actions.appendChild(delBtn);
+
+      div.appendChild(grip);
+      div.appendChild(cb);
+      div.appendChild(body);
+      div.appendChild(actions);
+      list.appendChild(div);
+    });
+  });
+}
+
+render();
+</script>
+</body>
+</html>
